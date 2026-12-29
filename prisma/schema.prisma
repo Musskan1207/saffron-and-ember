@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  phone        String?
+  passwordHash String
+  role         String        @default("CUSTOMER") // CUSTOMER | ADMIN
+  dietaryPrefs String?
+  address      String?
+  loyaltyPts   Int           @default(120)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  reservations Reservation[]
+  orders       Order[]
+}
+
+model MenuCategory {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  name        String
+  description String?
+  sortOrder   Int        @default(0)
+  items       MenuItem[]
+}
+
+model MenuItem {
+  id           String       @id @default(cuid())
+  slug         String       @unique
+  name         String
+  description  String
+  priceCents   Int
+  imageUrl     String
+  categoryId   String
+  category     MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  spiceLevel   Int          @default(0) // 0 = mild, 1 = gentle, 2 = medium, 3 = fiery
+  isVegetarian Boolean      @default(false)
+  isVegan      Boolean      @default(false)
+  isGlutenFree Boolean      @default(false)
+  isSignature  Boolean      @default(false)
+  isAvailable  Boolean      @default(true)
+  prepTimeMins Int          @default(15)
+  calories     Int?
+  allergens    String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  orderItems   OrderItem[]
+}
+
+model Reservation {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  userId       String?
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  guestName    String
+  guestEmail   String
+  guestPhone   String
+  date         String   // YYYY-MM-DD
+  timeSlot     String   // e.g. "18:30"
+  partySize    Int
+  seatingArea  String   @default("Main Dining") // Main Dining | Chef's Hearth | Courtyard | Private Alcove
+  occasion     String?
+  specialNotes String?
+  status       String   @default("CONFIRMED") // CONFIRMED | SEATED | COMPLETED | CANCELLED
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([date, timeSlot])
+  @@index([guestEmail])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  code            String      @unique
+  userId          String?
+  user            User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName    String
+  customerEmail   String
+  customerPhone   String
+  fulfillmentType String      @default("PICKUP") // PICKUP | DELIVERY
+  scheduledTime   String      @default("ASAP")
+  deliveryAddress String?
+  specialNotes    String?
+  promoCode       String?
+  subtotalCents   Int
+  discountCents   Int         @default(0)
+  taxCents        Int
+  deliveryFeeCents Int        @default(0)
+  tipCents        Int         @default(0)
+  totalCents      Int
+  status          String      @default("CONFIRMED") // CONFIRMED | PREPARING | READY | COMPLETED | CANCELLED
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  items           OrderItem[]
+
+  @@index([customerEmail])
+  @@index([status])
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  name       String
+  priceCents Int
+  quantity   Int
+  notes      String?
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  author    String
+  role      String   @default("Local Guide")
+  rating    Int      @default(5)
+  quote     String
+  dish      String?
+  createdAt DateTime @default(now())
+}
